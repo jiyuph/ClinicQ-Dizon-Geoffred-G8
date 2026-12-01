@@ -7,8 +7,12 @@
   <div class="grid">
     <div class="card">
       <h2>My Patient Queue</h2>
-      <p class="muted">Patients waiting to see you will appear here.</p>
-      <span class="tag">Coming in the next phase</span>
+      {% if queue_counts is None %}
+        <p class="muted">Your doctor profile has not been set up yet.</p>
+      {% else %}
+        <p><strong>{{ queue_counts.waiting }}</strong> waiting · <strong>{{ queue_counts.serving }}</strong> in consultation</p>
+      {% endif %}
+      <a class="btn btn-small" href="{% url 'clinic:doctor_queue' %}">Open my queue</a>
     </div>
     <div class="card">
       <h2>Today's Appointments</h2>
