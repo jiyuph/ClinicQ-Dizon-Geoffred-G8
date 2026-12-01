@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Daily Queue{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Daily Queue</h1>
+      <p class="muted">{{ today|date:"l, F j, Y" }}</p>
+    </div>
+    <a class="btn" href="{% url 'clinic:walk_in_create' %}">+ Add walk-in</a>
+  </div>
+
+  {% for q in queues %}
+    <section class="card queue-card">
+      <h2>{{ q.doctor }}</h2>
+
+      <div class="queue-cols">
+        <div>
+          <h3>Now serving</h3>
+          {% for a in q.serving %}
+            <p class="now-serving"><span class="qno">#{{ a.queue_no }}</span> {{ a.patient }}</p>
+          {% empty %}
+            <p class="muted">No one in consultation.</p>
+          {% endfor %}
+
+          <h3>Waiting <span class="count">{{ q.waiting|length }}</span></h3>
+          {% if q.waiting %}
+            <ol class="queue-list">
+              {% for a in q.waiting %}
+                <li>
+                  <span class="qno">#{{ a.queue_no }}</span>
+                  {{ a.patient }}
+                  <span class="tag">{{ a.get_type_display }}{% if a.slot_time %} · {{ a.slot_time|time:"g:i A" }}{% endif %}</span>
+                </li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <p class="muted">No one is waiting.</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <h3>Booked, not checked in</h3>
+          {% for a in q.booked %}
+            <div class="row-item">
+              <span><strong>{{ a.slot_time|time:"g:i A" }}</strong> {{ a.patient }}</span>
+              <form method="post" action="{% url 'clinic:check_in' a.pk %}" class="inline">
+                {% csrf_token %}
+                <button class="btn btn-small" type="submit">Check in</button>
+              </form>
+            </div>
+          {% empty %}
+            <p class="muted">No pending bookings.</p>
+          {% endfor %}
+
+          {% if q.finished %}
+            <h3>Finished</h3>
+            <ul class="plain-list">
+              {% for a in q.finished %}
+                <li>{% if a.queue_no %}#{{ a.queue_no }} {% endif %}{{ a.patient }} {% include "clinic/includes/status_badge.html" with appt=a %}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  {% empty %}
+    <div class="card"><p class="muted">No doctors are scheduled today.</p></div>
+  {% endfor %}
+{% endblock %}

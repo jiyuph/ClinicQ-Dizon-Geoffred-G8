@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}My Queue{% endblock %}
+{% block content %}
+  <h1>My Queue</h1>
+
+  {% if not patient %}
+    <div class="card"><p class="muted">Your patient record is missing. Please ask the receptionist.</p></div>
+  {% else %}
+    <div class="card queue-status">
+      <h2>Today</h2>
+      {% if today_appt %}
+        {% if today_appt.queue_no %}
+          <div class="big-number">#{{ today_appt.queue_no }}</div>
+        {% endif %}
+        <p>{% include "clinic/includes/status_badge.html" with appt=today_appt %} with {{ today_appt.doctor }}</p>
+        {% if today_appt.status == "WAITING" %}
+          {% if position == 0 %}
+            <p><strong>You are next.</strong></p>
+          {% else %}
+            <p>{{ position }} patient{{ position|pluralize }} ahead of you.</p>
+          {% endif %}
+        {% elif today_appt.status == "BOOKED" %}
+          <p class="muted">Your slot is at {{ today_appt.slot_time|time:"g:i A" }}. Check in at the front desk when you arrive to get your queue number.</p>
+        {% elif today_appt.status == "IN_CONSULTATION" %}
+          <p>Please proceed to the doctor's room.</p>
+        {% endif %}
+      {% else %}
+        <p class="muted">You are not in today's queue. Walk-ins are registered at the front desk.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>My visits</h2>
+      {% if history %}
+        <table class="table">
+          <thead><tr><th>Date</th><th>Doctor</th><th>Type</th><th>Queue no.</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for a in history %}
+              <tr>
+                <td>{{ a.appointment_date|date:"M d, Y" }}</td>
+                <td>{{ a.doctor }}</td>
+                <td>{{ a.get_type_display }}</td>
+                <td>{{ a.queue_no|default:"—" }}</td>
+                <td>{% include "clinic/includes/status_badge.html" with appt=a %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No visits yet.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}
