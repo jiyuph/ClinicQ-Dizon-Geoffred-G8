@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Receptionist Dashboard{% endblock %}
+{% block content %}
+  <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+  <p class="muted">Receptionist Dashboard</p>
+
+  <div class="grid stats">
+    <div class="card stat"><span class="stat-value">{{ counts.patients }}</span><span class="stat-label">Patients</span></div>
+    <div class="card stat"><span class="stat-value">{{ counts.doctors }}</span><span class="stat-label">Doctors</span></div>
+    <div class="card stat"><span class="stat-value">{{ counts.receptionists }}</span><span class="stat-label">Receptionists</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card wide">
+      <h2>Newest Patients</h2>
+      {% if recent_patients %}
+        <table class="table">
+          <thead><tr><th>Name</th><th>Email</th><th>Contact</th><th>Joined</th></tr></thead>
+          <tbody>
+            {% for p in recent_patients %}
+              <tr>
+                <td>{{ p.get_full_name|default:p.username }}</td>
+                <td>{{ p.email }}</td>
+                <td>{{ p.contact_number|default:"—" }}</td>
+                <td>{{ p.date_joined|date:"M d, Y" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No patients have registered yet.</p>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>Manage Accounts</h2>
+      <p class="muted">Create Doctor and Receptionist accounts, or deactivate users.</p>
+      {% if user.is_staff %}
+        <a class="btn btn-small" href="{% url 'admin:accounts_user_changelist' %}">Open user admin</a>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>Today's Queue</h2>
+      <p class="muted">Check patients in and call the next number.</p>
+      <span class="tag">Coming in the next phase</span>
+    </div>
+  </div>
+{% endblock %}
