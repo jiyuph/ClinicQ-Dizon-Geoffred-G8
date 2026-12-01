@@ -12,6 +12,13 @@
     <nav>
       {% if user.is_authenticated %}
         <a href="{% url 'accounts:dashboard' %}">Dashboard</a>
+        {% if user.is_patient %}
+          <a href="{% url 'clinic:my_queue' %}">My Queue</a>
+        {% elif user.is_receptionist %}
+          <a href="{% url 'clinic:receptionist_queue' %}">Daily Queue</a>
+        {% elif user.is_doctor %}
+          <a href="{% url 'clinic:doctor_queue' %}">My Patients</a>
+        {% endif %}
         {% if user.is_receptionist and user.is_staff %}
           <a href="{% url 'admin:index' %}">Manage Accounts</a>
         {% endif %}

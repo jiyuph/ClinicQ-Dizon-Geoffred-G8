@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Add Walk-in{% endblock %}
+{% block content %}
+  <div class="card narrow">
+    <h1>Add walk-in</h1>
+    {% if not has_doctors %}
+      <p class="form-errors">No doctors are scheduled today, so walk-ins cannot be added.</p>
+      <a class="btn btn-ghost" href="{% url 'clinic:receptionist_queue' %}">Back to queue</a>
+    {% else %}
+      <p class="muted">Pick an existing patient, or leave it on "New patient" and fill in their details.</p>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <div class="actions">
+          <button type="submit" class="btn">Add to queue</button>
+          <a href="{% url 'clinic:receptionist_queue' %}" class="btn btn-ghost">Cancel</a>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}

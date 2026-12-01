@@ -40,8 +40,11 @@
     </div>
     <div class="card">
       <h2>Today's Queue</h2>
-      <p class="muted">Check patients in and call the next number.</p>
-      <span class="tag">Coming in the next phase</span>
+      <p><strong>{{ queue_counts.waiting }}</strong> waiting · <strong>{{ queue_counts.booked }}</strong> booked, not checked in</p>
+      <div class="actions">
+        <a class="btn btn-small" href="{% url 'clinic:receptionist_queue' %}">Open queue</a>
+        <a class="btn btn-small btn-ghost" href="{% url 'clinic:walk_in_create' %}">+ Walk-in</a>
+      </div>
     </div>
   </div>
 {% endblock %}

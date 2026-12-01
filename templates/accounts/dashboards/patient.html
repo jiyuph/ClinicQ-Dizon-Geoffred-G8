@@ -7,8 +7,13 @@
   <div class="grid">
     <div class="card">
       <h2>My Queue Status</h2>
-      <p class="muted">You are not in the queue right now.</p>
-      <span class="tag">Coming in the next phase</span>
+      {% if today_appt %}
+        {% if today_appt.queue_no %}<div class="big-number">#{{ today_appt.queue_no }}</div>{% endif %}
+        <p>{% include "clinic/includes/status_badge.html" with appt=today_appt %} with {{ today_appt.doctor }}</p>
+      {% else %}
+        <p class="muted">You are not in today's queue.</p>
+      {% endif %}
+      <a class="btn btn-small" href="{% url 'clinic:my_queue' %}">View my queue</a>
     </div>
     <div class="card">
       <h2>Book an Appointment</h2>
