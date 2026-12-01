@@ -63,7 +63,7 @@ class QueueTestCase(TestCase):
             patient=patient or make_patient(), doctor=doctor or self.doctor, booked_by=self.receptionist, moment=NOW
         )
 
-    def booking(self, patient=None, slot=datetime.time(9, 30), date=MONDAY):
+    def booking(self, patient=None, slot=datetime.time(10, 0), date=MONDAY):
         return Appointment.objects.create(
             patient=patient or self.patient, doctor=self.doctor, booked_by=self.receptionist,
             appointment_date=date, slot_time=slot, type=Appointment.Type.SCHEDULED,
