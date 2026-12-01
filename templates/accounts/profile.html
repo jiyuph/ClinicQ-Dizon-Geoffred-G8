@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block content %}
+  <div class="card narrow">
+    <div class="profile-head">
+      {% if profile_user.profile_photo %}
+        <img class="avatar" src="{{ profile_user.profile_photo.url }}" alt="Profile photo">
+      {% else %}
+        <div class="avatar avatar-empty">{{ profile_user.first_name|first|default:profile_user.username|first|upper }}</div>
+      {% endif %}
+      <div>
+        <h1>{{ profile_user.get_full_name|default:profile_user.username }}</h1>
+        <span class="role-badge role-{{ profile_user.role|lower }}">{{ profile_user.get_role_display }}</span>
+      </div>
+    </div>
+
+    <dl class="details">
+      <dt>Username</dt><dd>{{ profile_user.username }}</dd>
+      <dt>Email</dt><dd>{{ profile_user.email }}</dd>
+      <dt>Contact number</dt><dd>{{ profile_user.contact_number|default:"—" }}</dd>
+      <dt>Member since</dt><dd>{{ profile_user.date_joined|date:"F d, Y" }}</dd>
+    </dl>
+
+    <a class="btn" href="{% url 'accounts:profile_edit' %}">Edit profile</a>
+  </div>
+{% endblock %}
