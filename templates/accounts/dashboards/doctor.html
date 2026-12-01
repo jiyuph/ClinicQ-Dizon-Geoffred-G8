@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard{% endblock %}
+{% block content %}
+  <h1>Hello, Dr. {{ user.last_name|default:user.username }}</h1>
+  <p class="muted">Doctor Dashboard</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>My Patient Queue</h2>
+      <p class="muted">Patients waiting to see you will appear here.</p>
+      <span class="tag">Coming in the next phase</span>
+    </div>
+    <div class="card">
+      <h2>Today's Appointments</h2>
+      <p class="muted">Your schedule for today.</p>
+      <span class="tag">Coming in the next phase</span>
+    </div>
+    <div class="card">
+      <h2>My Profile</h2>
+      <p>{{ user.email }}<br>{{ user.contact_number|default:"No contact number yet" }}</p>
+      <a class="btn btn-small" href="{% url 'accounts:profile' %}">View profile</a>
+    </div>
+  </div>
+{% endblock %}
