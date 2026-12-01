@@ -1,3 +1,4 @@
+import datetime
 import shutil
 import tempfile
 
@@ -5,6 +6,8 @@ from django.contrib.auth.hashers import identify_hasher
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+
+from clinic.models import Patient
 
 from .models import User
 
@@ -37,11 +40,25 @@ class RegistrationTests(TestCase):
             "last_name": "Dela Cruz",
             "email": "juan@example.com",
             "contact_number": "09171234567",
+            "birth_date": "2000-01-15",
+            "sex": "MALE",
             "password1": PASSWORD,
             "password2": PASSWORD,
         }
         data.update(overrides)
         return data
+
+    def test_register_also_creates_patient_record(self):
+        self.client.post(self.url, self.valid_data(address="Cebu City"))
+        patient = User.objects.get(username="juan").patient_profile
+        self.assertEqual(patient.first_name, "Juan")
+        self.assertEqual(str(patient.birth_date), "2000-01-15")
+        self.assertEqual(patient.contact_no, "09171234567")
+        self.assertEqual(patient.address, "Cebu City")
+
+    def test_birth_date_cannot_be_in_future(self):
+        response = self.client.post(self.url, self.valid_data(birth_date="2999-01-01"))
+        self.assertIn("birth_date", response.context["form"].errors)
 
     def test_register_creates_patient_with_hashed_password(self):
         response = self.client.post(self.url, self.valid_data(), follow=True)
@@ -57,7 +74,10 @@ class RegistrationTests(TestCase):
     def test_required_fields(self):
         response = self.client.post(self.url, {})
         form = response.context["form"]
-        for field in ("username", "first_name", "last_name", "email", "password1", "password2"):
+        for field in (
+            "username", "first_name", "last_name", "email", "contact_number",
+            "birth_date", "sex", "password1", "password2",
+        ):
             self.assertIn(field, form.errors)
         self.assertContains(response, "Please fix the errors below.")
         self.assertEqual(User.objects.count(), 0)
@@ -221,10 +241,33 @@ class ProfileTests(TestCase):
         photo = SimpleUploadedFile("me.gif", TINY_GIF, content_type="image/gif")
         self.client.post(
             reverse("accounts:profile_edit"),
-            {"first_name": "Ana", "last_name": "Reyes", "email": "ana@example.com", "profile_photo": photo},
+            {
+                "first_name": "Ana", "last_name": "Reyes", "email": "ana@example.com",
+                "contact_number": "09171234567", "profile_photo": photo,
+            },
         )
         self.user.refresh_from_db()
         self.assertTrue(self.user.profile_photo.name.startswith("profile_photos/"))
+
+    def test_patient_must_keep_contact_number(self):
+        response = self.client.post(
+            reverse("accounts:profile_edit"),
+            {"first_name": "Ana", "last_name": "Reyes", "email": "ana@example.com", "contact_number": ""},
+        )
+        self.assertIn("contact_number", response.context["form"].errors)
+
+    def test_profile_edit_updates_patient_record(self):
+        patient = Patient.objects.create(
+            user=self.user, first_name="Ana", last_name="Reyes",
+            birth_date=datetime.date(2001, 5, 5), sex="FEMALE", contact_no="09171234567",
+        )
+        self.client.post(
+            reverse("accounts:profile_edit"),
+            {"first_name": "Anna", "last_name": "Reyes", "email": "ana@example.com", "contact_number": "09998887777"},
+        )
+        patient.refresh_from_db()
+        self.assertEqual(patient.first_name, "Anna")
+        self.assertEqual(patient.contact_no, "09998887777")
 
     def test_cannot_take_another_users_email(self):
         response = self.client.post(
