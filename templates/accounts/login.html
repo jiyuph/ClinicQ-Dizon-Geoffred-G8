@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+  <div class="card narrow">
+    <h1>Log in</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-block">Log in</button>
+    </form>
+    <p class="muted center">No account yet? <a href="{% url 'accounts:register' %}">Register</a></p>
+  </div>
+{% endblock %}
