@@ -15,8 +15,16 @@
         <h2>Now serving</h2>
         {% for a in q.serving %}
           <p class="now-serving"><span class="qno">#{{ a.queue_no }}</span> {{ a.patient }}</p>
+          <form method="post" action="{% url 'clinic:finish' a.pk %}">
+            {% csrf_token %}
+            <button class="btn" type="submit">Finish consultation</button>
+          </form>
         {% empty %}
           <p class="muted">No patient in consultation.</p>
+          <form method="post" action="{% url 'clinic:call_next' %}">
+            {% csrf_token %}
+            <button class="btn" type="submit" {% if not q.waiting %}disabled{% endif %}>Call next patient</button>
+          </form>
         {% endfor %}
       </div>
 
@@ -45,5 +53,16 @@
         {% endfor %}
       </div>
     </div>
+
+    {% if q.finished %}
+      <div class="card" style="margin-top:1rem">
+        <h2>Finished today</h2>
+        <ul class="plain-list">
+          {% for a in q.finished %}
+            <li>{% if a.queue_no %}#{{ a.queue_no }} {% endif %}{{ a.patient }} {% include "clinic/includes/status_badge.html" with appt=a %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
   {% endif %}
 {% endblock %}

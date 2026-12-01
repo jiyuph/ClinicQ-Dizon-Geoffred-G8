@@ -43,10 +43,21 @@
           {% for a in q.booked %}
             <div class="row-item">
               <span><strong>{{ a.slot_time|time:"g:i A" }}</strong> {{ a.patient }}</span>
-              <form method="post" action="{% url 'clinic:check_in' a.pk %}" class="inline">
-                {% csrf_token %}
-                <button class="btn btn-small" type="submit">Check in</button>
-              </form>
+              <span class="actions">
+                <form method="post" action="{% url 'clinic:check_in' a.pk %}" class="inline">
+                  {% csrf_token %}
+                  <button class="btn btn-small" type="submit">Check in</button>
+                </form>
+                <form method="post" action="{% url 'clinic:no_show' a.pk %}" class="inline">
+                  {% csrf_token %}
+                  <button class="btn btn-small btn-ghost" type="submit">No-show</button>
+                </form>
+                <form method="post" action="{% url 'clinic:cancel' a.pk %}" class="inline"
+                      onsubmit="return confirm('Cancel {{ a.patient|escapejs }}\'s booking?');">
+                  {% csrf_token %}
+                  <button class="btn btn-small btn-danger" type="submit">Cancel</button>
+                </form>
+              </span>
             </div>
           {% empty %}
             <p class="muted">No pending bookings.</p>
