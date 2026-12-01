@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}My Patient Queue{% endblock %}
+{% block content %}
+  {% if not_set_up %}
+    <div class="card narrow">
+      <h1>My Patient Queue</h1>
+      <p class="muted">Your doctor profile has not been set up yet. Please ask the receptionist.</p>
+    </div>
+  {% else %}
+    <h1>My Patient Queue</h1>
+    <p class="muted">{{ today|date:"l, F j, Y" }}</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Now serving</h2>
+        {% for a in q.serving %}
+          <p class="now-serving"><span class="qno">#{{ a.queue_no }}</span> {{ a.patient }}</p>
+          <form method="post" action="{% url 'clinic:finish' a.pk %}">
+            {% csrf_token %}
+            <button class="btn" type="submit">Finish consultation</button>
+          </form>
+        {% empty %}
+          <p class="muted">No patient in consultation.</p>
+          <form method="post" action="{% url 'clinic:call_next' %}">
+            {% csrf_token %}
+            <button class="btn" type="submit" {% if not q.waiting %}disabled{% endif %}>Call next patient</button>
+          </form>
+        {% endfor %}
+      </div>
+
+      <div class="card">
+        <h2>Waiting <span class="count">{{ q.waiting|length }}</span></h2>
+        {% if q.waiting %}
+          <ol class="queue-list">
+            {% for a in q.waiting %}
+              <li>
+                <span class="qno">#{{ a.queue_no }}</span> {{ a.patient }}
+                <span class="tag">{{ a.get_type_display }}{% if a.slot_time %} · {{ a.slot_time|time:"g:i A" }}{% endif %}</span>
+              </li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="muted">No one is waiting.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Booked today</h2>
+        {% for a in q.booked %}
+          <p>{{ a.slot_time|time:"g:i A" }} · {{ a.patient }}</p>
+        {% empty %}
+          <p class="muted">No upcoming bookings.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if q.finished %}
+      <div class="card" style="margin-top:1rem">
+        <h2>Finished today</h2>
+        <ul class="plain-list">
+          {% for a in q.finished %}
+            <li>{% if a.queue_no %}#{{ a.queue_no }} {% endif %}{{ a.patient }} {% include "clinic/includes/status_badge.html" with appt=a %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -2,6 +2,9 @@ from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils import timezone
+
+from clinic.models import Appointment
 
 from .decorators import role_required
 from .forms import LoginForm, ProfileForm, RegistrationForm
@@ -59,7 +62,15 @@ def dashboard(request):
 
 @role_required(User.Role.PATIENT)
 def patient_dashboard(request):
-    return render(request, "accounts/dashboards/patient.html")
+    patient = getattr(request.user, "patient_profile", None)
+    today_appt = None
+    if patient is not None:
+        today_appt = (
+            patient.appointments.select_related("doctor")
+            .filter(appointment_date=timezone.localdate(), status__in=Appointment.ACTIVE_STATUSES)
+            .first()
+        )
+    return render(request, "accounts/dashboards/patient.html", {"today_appt": today_appt})
 
 
 @role_required(User.Role.RECEPTIONIST)
@@ -70,16 +81,29 @@ def receptionist_dashboard(request):
         "receptionists": User.objects.filter(role=User.Role.RECEPTIONIST).count(),
     }
     recent_patients = User.objects.filter(role=User.Role.PATIENT).order_by("-date_joined")[:5]
+    today = Appointment.objects.filter(appointment_date=timezone.localdate())
+    queue_counts = {
+        "waiting": today.filter(status=Appointment.Status.WAITING).count(),
+        "booked": today.filter(status=Appointment.Status.BOOKED).count(),
+    }
     return render(
         request,
         "accounts/dashboards/receptionist.html",
-        {"counts": counts, "recent_patients": recent_patients},
+        {"counts": counts, "recent_patients": recent_patients, "queue_counts": queue_counts},
     )
 
 
 @role_required(User.Role.DOCTOR)
 def doctor_dashboard(request):
-    return render(request, "accounts/dashboards/doctor.html")
+    doctor = getattr(request.user, "doctor_profile", None)
+    queue_counts = None
+    if doctor is not None:
+        today = doctor.appointments.filter(appointment_date=timezone.localdate())
+        queue_counts = {
+            "waiting": today.filter(status=Appointment.Status.WAITING).count(),
+            "serving": today.filter(status=Appointment.Status.IN_CONSULTATION).count(),
+        }
+    return render(request, "accounts/dashboards/doctor.html", {"queue_counts": queue_counts})
 
 
 # ---------- Profile ----------
