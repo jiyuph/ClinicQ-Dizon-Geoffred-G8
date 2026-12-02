@@ -5,7 +5,7 @@ stay small and each rule can be tested directly.
 Functions raise QueueError with a message that is safe to show the user.
 """
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 
@@ -53,26 +53,48 @@ def _lock_doctor(doctor):
     Doctor.objects.select_for_update().get(pk=doctor.pk)
 
 
+def lock_appointment(appointment):
+    """
+    Re-read the appointment from the database and lock its row until the
+    surrounding transaction ends. Status rules are then checked against the
+    current status, not a copy loaded earlier, so a double-click or two staff
+    acting at once cannot move an appointment twice. Call inside
+    transaction.atomic().
+    """
+    appointment.refresh_from_db(from_queryset=Appointment.objects.select_for_update())
+
+
+CONFLICT_MESSAGE = (
+    "This change conflicts with another appointment that was saved at the same time. "
+    "Please refresh the page and try again."
+)
+
+
 def add_walk_in(*, patient, doctor, booked_by, moment=None):
     """F4: the receptionist adds a walk-in for today. Walk-ins start at Waiting."""
     moment = moment or now_local()
     today = moment.date()
 
     check_doctor_on_duty(doctor, moment)
-    if has_active_appointment(patient, today):
-        raise QueueError(f"{patient} already has an active appointment today.")
 
-    with transaction.atomic():
-        _lock_doctor(doctor)
-        return Appointment.objects.create(
-            patient=patient,
-            doctor=doctor,
-            booked_by=booked_by,
-            appointment_date=today,
-            type=Appointment.Type.WALK_IN,
-            status=Appointment.Status.WAITING,
-            queue_no=_next_queue_no(doctor, today),
-        )
+    try:
+        with transaction.atomic():
+            _lock_doctor(doctor)
+            # Checked after the lock, so a double-submitted form cannot slip through (BR-07)
+            if has_active_appointment(patient, today):
+                raise QueueError(f"{patient} already has an active appointment today.")
+            return Appointment.objects.create(
+                patient=patient,
+                doctor=doctor,
+                booked_by=booked_by,
+                appointment_date=today,
+                type=Appointment.Type.WALK_IN,
+                status=Appointment.Status.WAITING,
+                queue_no=_next_queue_no(doctor, today),
+            )
+    except IntegrityError:
+        # The database constraints are the last line of defence (BR-07, BR-11)
+        raise QueueError(CONFLICT_MESSAGE) from None
 
 
 def check_in(appointment, moment=None):
@@ -81,11 +103,12 @@ def check_in(appointment, moment=None):
 
     if appointment.appointment_date != moment.date():
         raise QueueError("Patients can only be checked in on the day of their appointment.")
-    if not appointment.can_change_to(Appointment.Status.WAITING):
-        raise QueueError(f"This appointment is already {appointment.get_status_display()}.")
 
     with transaction.atomic():
         _lock_doctor(appointment.doctor)
+        lock_appointment(appointment)
+        if not appointment.can_change_to(Appointment.Status.WAITING):
+            raise QueueError(f"This appointment is already {appointment.get_status_display()}.")
         appointment.status = Appointment.Status.WAITING
         appointment.queue_no = _next_queue_no(appointment.doctor, appointment.appointment_date)
         appointment.save(update_fields=["status", "queue_no"])

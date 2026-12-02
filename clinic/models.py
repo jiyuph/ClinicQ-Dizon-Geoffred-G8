@@ -9,12 +9,19 @@ and is added in a later increment.
 import datetime
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import phone_validator
+
+
+def validate_not_in_future(value):
+    """Birth dates cannot be after today."""
+    if value > timezone.localdate():
+        raise ValidationError("Birth date cannot be in the future.")
 
 
 class Patient(models.Model):
@@ -33,7 +40,7 @@ class Patient(models.Model):
     )
     first_name = models.CharField(max_length=50)
     last_name = models.CharField(max_length=50)
-    birth_date = models.DateField()
+    birth_date = models.DateField(validators=[validate_not_in_future])
     sex = models.CharField(max_length=6, choices=Sex.choices)
     contact_no = models.CharField(max_length=11, validators=[phone_validator])
     address = models.CharField(max_length=255, blank=True)
@@ -45,6 +52,7 @@ class Patient(models.Model):
         ordering = ["last_name", "first_name"]
         constraints = [
             models.CheckConstraint(condition=Q(no_show_count__lte=3), name="patient_no_show_count_0_to_3"),
+            models.CheckConstraint(condition=Q(sex__in=["MALE", "FEMALE"]), name="patient_sex_valid"),
         ]
 
     def __str__(self):
@@ -113,6 +121,7 @@ class DoctorSchedule(models.Model):
             models.UniqueConstraint(fields=["doctor", "day_of_week"], name="one_schedule_per_doctor_per_day"),
             models.CheckConstraint(condition=Q(end_time__gt=models.F("start_time")), name="schedule_end_after_start"),
             models.CheckConstraint(condition=Q(slot_minutes__gte=15, slot_minutes__lte=60), name="slot_minutes_15_to_60"),
+            models.CheckConstraint(condition=Q(day_of_week__in=["MON", "TUE", "WED", "THU", "FRI", "SAT"]), name="schedule_day_valid"),
         ]
 
     def __str__(self):
@@ -169,7 +178,9 @@ class Appointment(models.Model):
     appointment_date = models.DateField()
     slot_time = models.TimeField(null=True, blank=True)  # NULL for walk-ins
     type = models.CharField(max_length=10, choices=Type.choices)
-    queue_no = models.PositiveSmallIntegerField(null=True, blank=True)  # assigned at check-in
+    queue_no = models.PositiveSmallIntegerField(  # assigned at check-in
+        null=True, blank=True, validators=[MinValueValidator(1)]
+    )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.BOOKED)
     created_at = models.DateTimeField(auto_now_add=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -189,6 +200,43 @@ class Appointment(models.Model):
                 condition=Q(type="WALK_IN") | Q(slot_time__isnull=False),
                 name="scheduled_needs_slot_time",
             ),
+            # BR-07 at database level: one active appointment per patient per day,
+            # even if two requests arrive at the same moment
+            models.UniqueConstraint(
+                fields=["patient", "appointment_date"],
+                condition=Q(status__in=["BOOKED", "WAITING", "IN_CONSULTATION"]),
+                name="one_active_appointment_per_patient_per_day",
+                violation_error_message="This patient already has an active appointment on this day.",
+            ),
+            # A doctor sees one patient at a time
+            models.UniqueConstraint(
+                fields=["doctor", "appointment_date"],
+                condition=Q(status="IN_CONSULTATION"),
+                name="one_consultation_at_a_time_per_doctor",
+                violation_error_message="This doctor already has a patient in consultation.",
+            ),
+            models.CheckConstraint(
+                condition=Q(type="SCHEDULED") | Q(slot_time__isnull=True),
+                name="walk_in_has_no_slot_time",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status__in=["WAITING", "IN_CONSULTATION", "DONE"]) | Q(queue_no__isnull=False),
+                name="queued_status_needs_queue_no",
+                violation_error_message="Waiting, In Consultation and Done appointments need a queue number.",
+            ),
+            models.CheckConstraint(
+                condition=Q(queue_no__isnull=True) | Q(queue_no__gte=1),
+                name="queue_no_starts_at_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(status="CANCELLED") | Q(cancelled_at__isnull=True),
+                name="cancelled_at_only_when_cancelled",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=["BOOKED", "WAITING", "IN_CONSULTATION", "DONE", "CANCELLED", "NO_SHOW"]),
+                name="appointment_status_valid",
+            ),
+            models.CheckConstraint(condition=Q(type__in=["SCHEDULED", "WALK_IN"]), name="appointment_type_valid"),
         ]
 
     def __str__(self):

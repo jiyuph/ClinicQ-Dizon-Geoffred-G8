@@ -2,6 +2,7 @@
 {% block title %}Access denied{% endblock %}
 {% block content %}
   <div class="card narrow center">
+    <p class="error-code">403</p>
     <h1>Access denied</h1>
     <p>You don't have permission to open this page.</p>
     <a class="btn" href="{% url 'accounts:dashboard' %}">Go to my dashboard</a>

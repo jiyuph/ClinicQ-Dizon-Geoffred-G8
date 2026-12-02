@@ -147,3 +147,7 @@ h3 { margin: 1rem 0 .4rem; font-size: .95rem; color: var(--muted); text-transfor
 .btn-danger:hover { background: #912018; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .row-item .actions { margin-top: 0; }
+
+/* Error pages (400, 403, 404, 500) */
+.error-code { font-size: 3rem; font-weight: 800; color: var(--primary); line-height: 1; margin: 0 0 .5rem; }
+.card.center .btn { margin-top: .75rem; }

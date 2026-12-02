@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Daily Queue{% endblock %}
+{% block head %}{% include "clinic/includes/auto_refresh.html" %}{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
       <h1>Daily Queue</h1>
-      <p class="muted">{{ today|date:"l, F j, Y" }}</p>
+      <p class="muted">{{ today|date:"l, F j, Y" }} · updates every 30 seconds</p>
     </div>
     <a class="btn" href="{% url 'clinic:walk_in_create' %}">+ Add walk-in</a>
   </div>
@@ -48,12 +49,13 @@
                   {% csrf_token %}
                   <button class="btn btn-small" type="submit">Check in</button>
                 </form>
-                <form method="post" action="{% url 'clinic:no_show' a.pk %}" class="inline">
+                <form method="post" action="{% url 'clinic:no_show' a.pk %}" class="inline"
+                      onsubmit="return confirm('Mark {{ a.patient|escapejs }} as a no-show? This cannot be undone.');">
                   {% csrf_token %}
                   <button class="btn btn-small btn-ghost" type="submit">No-show</button>
                 </form>
                 <form method="post" action="{% url 'clinic:cancel' a.pk %}" class="inline"
-                      onsubmit="return confirm('Cancel {{ a.patient|escapejs }}\'s booking?');">
+                      onsubmit="return confirm('Cancel {{ a.patient|escapejs }}\'s booking? This cannot be undone.');">
                   {% csrf_token %}
                   <button class="btn btn-small btn-danger" type="submit">Cancel</button>
                 </form>

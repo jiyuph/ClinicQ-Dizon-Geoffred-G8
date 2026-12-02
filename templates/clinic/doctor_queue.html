@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}My Patient Queue{% endblock %}
+{% block head %}{% if not not_set_up %}{% include "clinic/includes/auto_refresh.html" %}{% endif %}{% endblock %}
 {% block content %}
   {% if not_set_up %}
     <div class="card narrow">
@@ -8,14 +9,15 @@
     </div>
   {% else %}
     <h1>My Patient Queue</h1>
-    <p class="muted">{{ today|date:"l, F j, Y" }}</p>
+    <p class="muted">{{ today|date:"l, F j, Y" }} · updates every 30 seconds</p>
 
     <div class="grid">
       <div class="card">
         <h2>Now serving</h2>
         {% for a in q.serving %}
           <p class="now-serving"><span class="qno">#{{ a.queue_no }}</span> {{ a.patient }}</p>
-          <form method="post" action="{% url 'clinic:finish' a.pk %}">
+          <form method="post" action="{% url 'clinic:finish' a.pk %}"
+                onsubmit="return confirm('Finish the consultation with {{ a.patient|escapejs }}?');">
             {% csrf_token %}
             <button class="btn" type="submit">Finish consultation</button>
           </form>

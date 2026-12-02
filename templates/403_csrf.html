@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+{% comment %}Shown when a form is sent without a valid CSRF token (for example, an expired page).{% endcomment %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Form expired · ClinicQ</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">ClinicQ</a>
+  </header>
+  <main class="container">
+    <div class="card narrow center">
+      <p class="error-code">403</p>
+      <h1>This form has expired</h1>
+      <p class="muted">For your security the form could not be sent. Go back, reload the page and try again.</p>
+      <a class="btn" href="/">Back to ClinicQ</a>
+    </div>
+  </main>
+</body>
+</html>

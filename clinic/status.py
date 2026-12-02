@@ -59,8 +59,10 @@ def finish(appointment, doctor):
     """The assigned doctor ends the consultation: In Consultation → Done."""
     if appointment.doctor_id != doctor.pk:
         raise QueueError("Only the assigned doctor can finish this consultation.")
-    _change_status(appointment, S.DONE)
-    appointment.save(update_fields=["status"])
+    with transaction.atomic():
+        queue.lock_appointment(appointment)
+        _change_status(appointment, S.DONE)
+        appointment.save(update_fields=["status"])
     return appointment
 
 
@@ -79,12 +81,13 @@ def is_overdue(appointment, moment=None):
 def mark_no_show(appointment, moment=None):
     """Booked → No-show, and apply the no-show booking block (BR-14)."""
     moment = moment or queue.now_local()
-    if appointment.status == S.BOOKED and not is_overdue(appointment, moment):
-        raise QueueError(
-            f"{appointment.patient} can only be marked as a no-show 15 minutes after "
-            f"their {appointment.slot_time:%I:%M %p} slot."
-        )
     with transaction.atomic():
+        queue.lock_appointment(appointment)
+        if appointment.status == S.BOOKED and not is_overdue(appointment, moment):
+            raise QueueError(
+                f"{appointment.patient} can only be marked as a no-show 15 minutes after "
+                f"their {appointment.slot_time:%I:%M %p} slot."
+            )
         _change_status(appointment, S.NO_SHOW)
         appointment.save(update_fields=["status"])
         _count_no_show(appointment.patient, moment.date())
@@ -115,7 +118,12 @@ def mark_overdue_no_shows(moment=None):
     marked = 0
     for appointment in candidates.select_related("patient"):
         if is_overdue(appointment, moment):
-            mark_no_show(appointment, moment)
+            try:
+                mark_no_show(appointment, moment)
+            except QueueError:
+                # Someone checked the patient in (or another page marked them)
+                # after this list was loaded, so there is nothing to do.
+                continue
             marked += 1
     return marked
 
@@ -139,18 +147,20 @@ def cancel(appointment, user, moment=None):
     """
     moment = moment or queue.now_local()
 
-    if user.is_patient:
-        if appointment.patient.user_id != user.pk:
-            raise QueueError("You can only cancel your own appointments.")
-        if appointment.status == S.BOOKED and not can_patient_cancel(appointment, moment):
-            raise QueueError(
-                "Bookings can only be cancelled online up to 2 hours before the slot. "
-                "Please ask the front desk."
-            )
-    elif not user.is_receptionist:
+    if not (user.is_patient or user.is_receptionist):
         raise QueueError("You are not allowed to cancel appointments.")
 
-    _change_status(appointment, S.CANCELLED)
-    appointment.cancelled_at = moment
-    appointment.save(update_fields=["status", "cancelled_at"])
+    with transaction.atomic():
+        queue.lock_appointment(appointment)
+        if user.is_patient:
+            if appointment.patient.user_id != user.pk:
+                raise QueueError("You can only cancel your own appointments.")
+            if appointment.status == S.BOOKED and not can_patient_cancel(appointment, moment):
+                raise QueueError(
+                    "Bookings can only be cancelled online up to 2 hours before the slot. "
+                    "Please ask the front desk."
+                )
+        _change_status(appointment, S.CANCELLED)
+        appointment.cancelled_at = moment
+        appointment.save(update_fields=["status", "cancelled_at"])
     return appointment
