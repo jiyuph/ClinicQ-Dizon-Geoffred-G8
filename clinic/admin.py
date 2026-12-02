@@ -27,4 +27,8 @@ class PatientAdmin(admin.ModelAdmin):
 class AppointmentAdmin(admin.ModelAdmin):
     list_display = ("appointment_date", "queue_no", "patient", "doctor", "type", "status", "slot_time")
     list_filter = ("appointment_date", "status", "type", "doctor")
+    list_select_related = ("patient", "doctor")
     search_fields = ("patient__first_name", "patient__last_name")
+    # Status and queue numbers only change through the queue pages, which enforce
+    # BR-11 and BR-15. Editing them here would skip those rules.
+    readonly_fields = ("queue_no", "status", "cancelled_at", "created_at")
