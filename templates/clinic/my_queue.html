@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}My Queue{% endblock %}
+{% block head %}{% include "clinic/includes/auto_refresh.html" %}{% endblock %}
 {% block content %}
   <h1>My Queue</h1>
+  <p class="muted">This page updates every 30 seconds.</p>
 
   {% if not patient %}
     <div class="card"><p class="muted">Your patient record is missing. Please ask the receptionist.</p></div>
@@ -48,7 +50,7 @@
                 <td>
                   {% if a.patient_can_cancel %}
                     <form method="post" action="{% url 'clinic:cancel' a.pk %}" class="inline"
-                          onsubmit="return confirm('Cancel this appointment?');">
+                          onsubmit="return confirm('Cancel this appointment? This cannot be undone.');">
                       {% csrf_token %}
                       <button class="btn btn-small btn-danger" type="submit">Cancel</button>
                     </form>
