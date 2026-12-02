@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -48,13 +49,15 @@ def walk_in_create(request):
     if request.method == "POST":
         form = WalkInForm(request.POST, doctors=doctors)
         if form.is_valid():
-            patient = form.get_or_create_patient()
             try:
-                appt = queue.add_walk_in(
-                    patient=patient, doctor=form.cleaned_data["doctor"], booked_by=request.user, moment=moment
-                )
+                # ISS-01: the new patient and the walk-in are saved together. If a
+                # business rule refuses the walk-in, the new patient is rolled back too.
+                with transaction.atomic():
+                    patient = form.get_or_create_patient()
+                    appt = queue.add_walk_in(
+                        patient=patient, doctor=form.cleaned_data["doctor"], booked_by=request.user, moment=moment
+                    )
             except queue.QueueError as error:
-                # A brand-new patient record is kept; it can be picked next time
                 form.add_error(None, str(error))
             else:
                 messages.success(
@@ -72,7 +75,7 @@ def walk_in_create(request):
 @role_required(User.Role.RECEPTIONIST)
 def check_in(request, pk):
     """F4: a booked patient arrives and receives a queue number."""
-    appt = get_object_or_404(Appointment, pk=pk)
+    appt = get_object_or_404(Appointment.objects.select_related("patient", "doctor"), pk=pk)
     try:
         queue.check_in(appt)
     except queue.QueueError as error:
