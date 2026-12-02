@@ -1,0 +1,23 @@
+{% load static %}<!doctype html>
+{% comment %}Rendered without the request, like 500.html, so it does not extend base.html.{% endcomment %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bad request · ClinicQ</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">ClinicQ</a>
+  </header>
+  <main class="container">
+    <div class="card narrow center">
+      <p class="error-code">400</p>
+      <h1>Bad request</h1>
+      <p class="muted">The server could not understand that request.</p>
+      <a class="btn" href="/">Back to ClinicQ</a>
+    </div>
+  </main>
+</body>
+</html>

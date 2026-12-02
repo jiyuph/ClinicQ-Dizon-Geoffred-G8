@@ -1,0 +1,26 @@
+{% load static %}<!doctype html>
+{% comment %}
+  Django renders this page without the request, so it cannot use base.html
+  (no logged-in user, no messages). Keep it self-contained.
+{% endcomment %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Something went wrong · ClinicQ</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">ClinicQ</a>
+  </header>
+  <main class="container">
+    <div class="card narrow center">
+      <p class="error-code">500</p>
+      <h1>Something went wrong</h1>
+      <p class="muted">The server ran into a problem and could not finish your request. Nothing was changed. Please go back and try again.</p>
+      <a class="btn" href="/">Back to ClinicQ</a>
+    </div>
+  </main>
+</body>
+</html>
