@@ -6,6 +6,7 @@ ClinicQ is a clinic appointment and queue system built with Django. Small clinic
 |---|---|
 | Project Development 1 | **Account Feature**: registration, login/logout, role-based dashboards, user profiles |
 | Project Development 2 | **Core feature: Queue Management**: the daily queue (F4) and visit status updates (F5) |
+| Project Development 3 | **Hardening**: PD2 issues fixed, server-side validation, custom error pages, access control, database constraints, 130 automated tests |
 
 ## Tech stack
 
@@ -134,13 +135,69 @@ Log in to http://127.0.0.1:8000/admin/ as a Receptionist:
 1. **Users → Add user**: create the account with **Role** set to *Doctor*.
 2. **Doctors → Add doctor**: link that user and fill in specialization and PRC license number. Add the weekly schedule in the same form.
 
-## Running the tests
+## Automatic no-shows
+
+Booked patients who have not checked in 15 minutes after their slot become *No-show* (BR-13). The queue pages apply this rule whenever they open, and this command applies it without anyone opening a page:
 
 ```bash
-python manage.py test accounts clinic --keepdb
+python manage.py mark_no_shows
 ```
 
-Keep `--keepdb` when testing against Supabase. Its connection pooler briefly holds the test database open, so without the flag Django cannot drop and recreate it on the next run. The tests use a separate `test_postgres` database and never touch real data.
+To run it every 5 minutes on Windows, create a scheduled task (adjust the folder path):
+
+```bat
+schtasks /create /tn "ClinicQ no-shows" /sc minute /mo 5 ^
+  /tr "C:\path\to\ClinicQ-Dizon-Geoffred-G8\venv\Scripts\python.exe C:\path\to\ClinicQ-Dizon-Geoffred-G8\manage.py mark_no_shows"
+```
+
+On macOS / Linux, use a cron entry: `*/5 * * * * /path/to/venv/bin/python /path/to/manage.py mark_no_shows`.
+
+## Running the tests
+
+With the virtual environment active, run:
+
+```bash
+python manage.py test
+```
+
+This runs every test in `accounts/` and `clinic/` (130 tests). To run one app or one file:
+
+```bash
+python manage.py test clinic                    # queue feature only
+python manage.py test clinic.test_hardening     # PD3 hardening tests only
+python manage.py test accounts                  # account feature only
+```
+
+| File | What it tests |
+|---|---|
+| `accounts/tests.py` | Registration, login/logout, role dashboards, profile (including photo size limit) |
+| `clinic/tests.py` | Daily queue: walk-ins, check-in, queue numbers, call order, role access |
+| `clinic/test_status.py` | Visit status: call next, finish, no-show, cancel |
+| `clinic/test_hardening.py` | PD3: PD2 issue fixes, validation, error pages, access control, CSRF, double actions, database constraints |
+
+The tests use a separate `test_postgres` database and never touch real data. The project's test runner (`config/test_runner.py`) keeps that database between runs, because Supabase's connection pooler briefly holds it open and Django could not drop and recreate it. Each test still runs in a transaction that is rolled back, so no test data is left behind.
+
+## Error pages and DEBUG
+
+`DEBUG` is set in `.env`. It defaults to `False` if missing. With `DEBUG=False`, Django shows the custom pages in `templates/` (`404.html`, `500.html`, `403.html`, `400.html`, `403_csrf.html`) instead of debug tracebacks.
+
+To preview them locally, set `DEBUG=False` in `.env` and run:
+
+```bash
+python manage.py runserver --insecure
+```
+
+`--insecure` lets the development server keep serving the CSS while `DEBUG` is off. Then open a page that does not exist, such as http://127.0.0.1:8000/clinic/nothing-here/. Set `DEBUG=True` again when you are done.
+
+## Security and data integrity
+
+- **Login and roles:** every queue page and action uses `role_required` (or `login_required`), which checks the role on the server. Another role gets *Access denied* (403) even if they type the URL.
+- **Own records only:** doctors and patients only ever query their own appointments, so changing an ID in the URL returns *Page not found* (404).
+- **POST only:** check-in, no-show, cancel, call next and finish refuse GET requests (405) and need a CSRF token. Cancel and No-show ask for confirmation first.
+- **Validation:** the walk-in form checks every field on the server: required fields, letters-only names, `09XXXXXXXXX` contact numbers, no future birth dates, no duplicate patients, and only doctors on duty today.
+- **Transactions:** a walk-in and its new patient record are saved together or not at all. Every status change locks the appointment row and re-reads it, so double clicks and two staff acting at once cannot move an appointment twice.
+- **Database constraints:** besides the unique slot and queue number rules, the database enforces one active appointment per patient per day (BR-07), one patient in consultation per doctor, valid status/type/sex/day values, queue numbers from 1, and `cancelled_at` only on cancelled appointments.
+- **Delete rules:** appointments use `PROTECT` for patient, doctor and `booked_by`, so visit history cannot be deleted by accident (deactivate an account instead of deleting it). A walk-in patient's link to a deleted user account is `SET_NULL`; schedules are removed with their doctor (`CASCADE`).
 
 ## Project structure
 
@@ -153,11 +210,13 @@ clinic/                Core feature: queue management
   models.py            Patient, Doctor, DoctorSchedule, Appointment
   queue.py             Daily queue rules (F4): walk-ins, check-in, queue numbers, call order
   status.py            Visit status rules (F5): call, finish, no-show, cancel
-  forms.py             Walk-in form
+  forms.py             Walk-in form (server-side validation)
   views.py, urls.py    Queue pages and actions for each role
-  management/commands/seed_clinic.py   Demo data
-  tests.py, test_status.py             Queue and status tests
-config/                Django settings and root URLs
+  management/commands/seed_clinic.py     Demo data
+  management/commands/mark_no_shows.py   Scheduled no-show rule (BR-13)
+  tests.py, test_status.py, test_hardening.py   Queue, status and hardening tests
+config/                Django settings, root URLs, test runner
+templates/404.html, 500.html, ...   Custom error pages
 static/css/style.css   Site stylesheet
 templates/             Base layout, account pages, dashboards, queue pages
 ```

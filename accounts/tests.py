@@ -249,6 +249,32 @@ class ProfileTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.profile_photo.name.startswith("profile_photos/"))
 
+    def test_profile_photo_over_2_mb_rejected(self):
+        big = SimpleUploadedFile("big.gif", TINY_GIF + b"\0" * (2 * 1024 * 1024), content_type="image/gif")
+        response = self.client.post(
+            reverse("accounts:profile_edit"),
+            {
+                "first_name": "Ana", "last_name": "Reyes", "email": "ana@example.com",
+                "contact_number": "09171234567", "profile_photo": big,
+            },
+        )
+        self.assertContains(response, "2 MB or smaller")
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.profile_photo)
+
+    def test_non_image_upload_rejected(self):
+        fake = SimpleUploadedFile("notes.gif", b"this is not an image", content_type="image/gif")
+        response = self.client.post(
+            reverse("accounts:profile_edit"),
+            {
+                "first_name": "Ana", "last_name": "Reyes", "email": "ana@example.com",
+                "contact_number": "09171234567", "profile_photo": fake,
+            },
+        )
+        self.assertIn("profile_photo", response.context["form"].errors)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.profile_photo)
+
     def test_patient_must_keep_contact_number(self):
         response = self.client.post(
             reverse("accounts:profile_edit"),
