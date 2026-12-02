@@ -102,15 +102,27 @@ class ProfileForm(StyledFormMixin, EmailUniqueMixin, forms.ModelForm):
         model = User
         fields = ("first_name", "last_name", "email", "contact_number", "profile_photo")
 
+    MAX_PHOTO_MB = 2
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # PATIENT.contact_no is NOT NULL in the SDD, so patients must keep a number
         if self.instance.is_patient:
             self.fields["contact_number"].required = True
 
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get("profile_photo")
+        # Only a newly uploaded file has content_type; the saved photo does not
+        if photo and hasattr(photo, "content_type") and photo.size > self.MAX_PHOTO_MB * 1024 * 1024:
+            raise forms.ValidationError(f"The photo must be {self.MAX_PHOTO_MB} MB or smaller.")
+        return photo
+
     def save(self, commit=True):
-        user = super().save(commit=commit)
-        if commit:
+        if not commit:
+            return super().save(commit=False)
+        # The account and its PATIENT / DOCTOR record are saved together or not at all
+        with transaction.atomic():
+            user = super().save(commit=True)
             # Keep the PATIENT / DOCTOR record's copy of the name in step with the account
             patient = getattr(user, "patient_profile", None)
             if patient is not None:
