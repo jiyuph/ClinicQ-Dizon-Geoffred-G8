@@ -2,24 +2,45 @@
 
 ClinicQ is a clinic appointment and queue system built with Django. Small clinics often run on a paper logbook and verbal calls, so patients wait for hours without knowing their turn. ClinicQ puts walk-ins and booked patients into one ordered daily queue for each doctor, so everyone can see who is next.
 
+- **Live site:** https://clinicq-fu9c.onrender.com
+- **GitHub repository:** https://github.com/jiyuph/ClinicQ-Dizon-Geoffred-G8
+
+> The live site runs on Render's free tier, which sleeps after 15 minutes without visitors. The first page load after that can take up to a minute while it wakes up.
+
+## Test accounts
+
+All test accounts use the test password **`ClinicQ-Test-2026`**. They are created (and their passwords reset) on every deploy by `python manage.py seed_clinic --reset-passwords`.
+
+| Role | Username | Use it to |
+|---|---|---|
+| Receptionist | `reception` | Open **Daily Queue**, add walk-ins, check in bookings, mark no-shows, cancel; open `/admin/` to add doctors |
+| Doctor | `dr.santos` (General Medicine) | Open **My Patients**, call the next patient, finish consultations |
+| Doctor | `dr.reyes` (Pediatrics) | Same as above, for the second doctor's queue |
+| Patient | `patient.juan` | Open **My Queue** and **My Visits**, cancel a booking |
+
+Both doctors work Monday to Saturday, 8:00 AM to 5:00 PM (Asia/Manila), so walk-ins can be added during those hours. A walk-in patient without an account (Pedro Garcia) is also seeded. To demonstrate the queue: log in as `reception`, add `patient.juan` or Pedro as a walk-in for Dr. Santos, then log in as `dr.santos` and call and finish the patient while `patient.juan` watches **My Queue**.
+
 | Increment | Delivers |
 |---|---|
 | Project Development 1 | **Account Feature**: registration, login/logout, role-based dashboards, user profiles |
 | Project Development 2 | **Core feature: Queue Management**: the daily queue (F4) and visit status updates (F5) |
 | Project Development 3 | **Hardening**: PD2 issues fixed, server-side validation, custom error pages, access control, database constraints, 130 automated tests |
+| Final | **Deployment**: live on Render with gunicorn, WhiteNoise, Supabase PostgreSQL and Supabase Storage; DEBUG off, secrets in environment variables |
 
 ## Tech stack
 
 - **Backend and frontend:** Django 5.2 (server-rendered Django templates)
 - **Database:** PostgreSQL hosted on Supabase
-- **Other:** Pillow (profile photos), python-dotenv and dj-database-url (settings from `.env`)
+- **Hosting:** Render (free web service) running gunicorn; WhiteNoise serves static files
+- **File storage:** Supabase Storage (S3-compatible, through django-storages) for profile photos
+- **Other:** Pillow (profile photos), python-dotenv and dj-database-url (settings from environment variables / `.env`)
 
 ## User roles
 
 | Role | How the account is created | What they do in the queue |
 |---|---|---|
 | **Patient** | Registers through the public sign-up form | Sees their queue number, status and people ahead; views their own visit history; cancels their own booking up to 2 hours ahead |
-| **Receptionist** | Created with `createsuperuser` (every superuser is a Receptionist) | Adds walk-ins, checks booked patients in, marks no-shows, cancels bookings, sees every doctor's queue |
+| **Receptionist** | Created with `createsuperuser` (every superuser is a Receptionist); the deployed test account is created by `seed_clinic` | Adds walk-ins, checks booked patients in, marks no-shows, cancels bookings, sees every doctor's queue |
 | **Doctor** | Created by a receptionist in the admin site (`/admin/`) | Sees only their own queue, calls the next patient, finishes consultations |
 
 Each user is sent to their own dashboard after logging in. Opening another role's pages returns an "Access denied" page.
@@ -121,13 +142,62 @@ Requires Python 3.10 or newer and a Supabase (or PostgreSQL) database.
    ```bash
    python manage.py seed_clinic
    ```
-   This creates two doctors (`dr.santos`, `dr.reyes`) with Monday–Saturday 8 AM–5 PM schedules, a patient account (`patient.juan`), a walk-in patient without an account, and a booking for today. All demo accounts use the password `ClinicQ-Test-2026`.
+   This creates a receptionist (`reception`), two doctors (`dr.santos`, `dr.reyes`) with Monday–Saturday 8 AM–5 PM schedules, a patient account (`patient.juan`), a walk-in patient without an account, and a booking for today. All demo accounts use the password `ClinicQ-Test-2026`.
 
 8. **Run the development server**
    ```bash
    python manage.py runserver
    ```
    Open http://127.0.0.1:8000.
+
+## Deployment (Render + Supabase)
+
+The live site is deployed from the `main` branch to a free Render web service. The database is the same Supabase PostgreSQL project, and profile photos are stored in Supabase Storage because Render's disk is wiped on every deploy.
+
+### What makes it production-ready
+| Requirement | How ClinicQ does it |
+|---|---|
+| `DEBUG = False` | `DEBUG=False` is set on Render; settings default to `False` when it is missing |
+| Secrets outside the code | `SECRET_KEY`, `DATABASE_URL` and the storage keys are Render environment variables; locally they come from `.env`, which is git-ignored |
+| Allowed hosts / CSRF | `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` are set on Render; the Render domain (`RENDER_EXTERNAL_HOSTNAME`) is also added automatically |
+| HTTPS | Render provides the certificate; `SECURE_HTTPS=True` turns on the HTTPS redirect, secure cookies and HSTS |
+| Static files | `collectstatic` runs in `build.sh`, and WhiteNoise serves the compressed files under gunicorn |
+| Uploaded files | Profile photos go to a public Supabase Storage bucket (`django-storages`, S3 API) |
+| Production server | `gunicorn config.wsgi:application`, not `runserver` |
+| Migrations | `python manage.py migrate` runs in `build.sh` on every deploy |
+| Error pages | With `DEBUG=False`, invalid URLs show `templates/404.html` |
+
+### Steps followed
+
+1. **Supabase database.** Used the existing Supabase project. Copied the **Session pooler** connection string (Project → Connect → Session pooler, port 5432) and added `?sslmode=require` to the end.
+2. **Supabase Storage for photos.**
+   - Storage → **New bucket** named `profile-photos`, with **Public bucket** turned on.
+   - Project Settings → Storage → **S3 Connection**: noted the region, then **New access key** to get an access key ID and secret.
+   - The project ref is the part of the project URL after `https://` and before `.supabase.co`.
+3. **Production code** (branch `deploy/production-settings`): added gunicorn, WhiteNoise and django-storages to `requirements.txt`; read allowed hosts, CSRF origins and HTTPS settings from environment variables; added `build.sh`, `render.yaml` and `.python-version`; made `seed_clinic` create the test receptionist. Merged into `develop`, then `develop` into `main`.
+4. **Render web service.** On https://render.com, signed in with GitHub, then **New → Blueprint** and selected this repository. Render reads `render.yaml`:
+   - Branch `main`, region Singapore, free plan
+   - Build command: `./build.sh` (installs packages, `collectstatic`, `migrate`, `seed_clinic --reset-passwords`)
+   - Start command: `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2`
+   - Python version from `.python-version` (3.13)
+5. **Environment variables** (entered in Render; never committed):
+
+   | Name | Value |
+   |---|---|
+   | `SECRET_KEY` | Generated by Render |
+   | `DEBUG` | `False` |
+   | `SECURE_HTTPS` | `True` |
+   | `ALLOWED_HOSTS` | `clinicq-fu9c.onrender.com` |
+   | `CSRF_TRUSTED_ORIGINS` | `https://clinicq-fu9c.onrender.com` |
+   | `DATABASE_URL` | Supabase session pooler URL with `?sslmode=require` |
+   | `SUPABASE_PROJECT_REF` | Supabase project ref |
+   | `SUPABASE_STORAGE_BUCKET` | `profile-photos` |
+   | `SUPABASE_STORAGE_REGION` | Region shown in the S3 Connection settings (e.g. `ap-southeast-1`) |
+   | `SUPABASE_S3_ACCESS_KEY_ID` / `SUPABASE_S3_SECRET_ACCESS_KEY` | The Supabase S3 access key |
+
+6. **Deploy and check.** After the first deploy, set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` to the real `onrender.com` address and redeployed. Then checked: the site opens over HTTPS, the CSS loads, each test account logs in, a walk-in can be added, called and finished, a profile photo uploads and still shows after a redeploy, and `/clinic/nothing-here/` shows the custom 404 page.
+
+Every push to `main` deploys again automatically, re-running migrations and the seed.
 
 ## Setting up doctors
 
@@ -216,6 +286,9 @@ clinic/                Core feature: queue management
   management/commands/mark_no_shows.py   Scheduled no-show rule (BR-13)
   tests.py, test_status.py, test_hardening.py   Queue, status and hardening tests
 config/                Django settings, root URLs, test runner
+build.sh               Render build: install, collectstatic, migrate, seed test accounts
+render.yaml            Render Blueprint: service, start command, environment variable names
+.python-version        Python version Render uses
 templates/404.html, 500.html, ...   Custom error pages
 static/css/style.css   Site stylesheet
 templates/             Base layout, account pages, dashboards, queue pages
