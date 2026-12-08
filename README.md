@@ -2,7 +2,7 @@
 
 ClinicQ is a clinic appointment and queue system built with Django. Small clinics often run on a paper logbook and verbal calls, so patients wait for hours without knowing their turn. ClinicQ puts walk-ins and booked patients into one ordered daily queue for each doctor, so everyone can see who is next.
 
-- **Live site:** https://YOUR-SERVICE.onrender.com  <!-- replace with your Render URL -->
+- **Live site:** https://clinicq-fu9c.onrender.com
 - **GitHub repository:** https://github.com/jiyuph/ClinicQ-Dizon-Geoffred-G8
 
 > The live site runs on Render's free tier, which sleeps after 15 minutes without visitors. The first page load after that can take up to a minute while it wakes up.
