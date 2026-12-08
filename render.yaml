@@ -1,0 +1,35 @@
+# Render Blueprint for ClinicQ (New > Blueprint in the Render dashboard).
+# Secrets marked "sync: false" are typed in on Render when the Blueprint is created;
+# they are never stored in this file.
+services:
+  - type: web
+    name: clinicq
+    runtime: python
+    plan: free
+    region: singapore          # closest to the Supabase database (ap-southeast-1)
+    branch: main
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true    # Render creates a long random key
+      - key: DEBUG
+        value: "False"
+      - key: SECURE_HTTPS
+        value: "True"
+      - key: ALLOWED_HOSTS
+        sync: false            # e.g. clinicq.onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false            # e.g. https://clinicq.onrender.com
+      - key: DATABASE_URL
+        sync: false            # Supabase session pooler URL, ending in ?sslmode=require
+      - key: SUPABASE_PROJECT_REF
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: profile-photos
+      - key: SUPABASE_STORAGE_REGION
+        value: ap-southeast-1
+      - key: SUPABASE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: SUPABASE_S3_SECRET_ACCESS_KEY
+        sync: false
