@@ -4,7 +4,7 @@ Creates demo data for trying out the queue:
     python manage.py seed_clinic
 
 - 1 receptionist account (a superuser, so it can also use /admin/)
-- 2 doctors with Doctor-role accounts and Mon–Sat schedules (08:00–17:00)
+- 2 doctors with Doctor-role accounts and Mon–Sun schedules (08:00–17:00)
 - 1 patient account and 1 walk-in patient without an account
 - 1 booked appointment for today, so check-in can be demonstrated
   (online booking, SDD feature F3, comes in a later increment)
@@ -127,7 +127,7 @@ class Command(BaseCommand):
         today = now.date()
         schedule = doctor.schedule_for(today)
         if schedule is None:
-            self.stdout.write("Clinic is closed today (Sunday), so no booking was created.")
+            self.stdout.write(f"{doctor} has no schedule today, so no booking was created.")
             return
         if patient.appointments.filter(appointment_date=today, status__in=Appointment.ACTIVE_STATUSES).exists():
             return

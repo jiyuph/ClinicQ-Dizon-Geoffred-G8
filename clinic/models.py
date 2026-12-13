@@ -88,7 +88,7 @@ class Doctor(models.Model):
         return f"Dr. {self.first_name} {self.last_name} ({self.specialization})"
 
     def schedule_for(self, date):
-        """This doctor's active schedule for the given date, or None (Sunday has none)."""
+        """This doctor's active schedule for the given date, or None if they have none that day."""
         day = DoctorSchedule.day_code(date)
         if day is None:
             return None
@@ -96,7 +96,7 @@ class Doctor(models.Model):
 
 
 class DoctorSchedule(models.Model):
-    """DOCTOR_SCHEDULE: weekly working hours, Monday to Saturday (BR-04, BR-05)."""
+    """DOCTOR_SCHEDULE: weekly working hours, any day Monday to Sunday (BR-04, BR-05)."""
 
     class Day(models.TextChoices):
         MON = "MON", "Monday"
@@ -105,6 +105,7 @@ class DoctorSchedule(models.Model):
         THU = "THU", "Thursday"
         FRI = "FRI", "Friday"
         SAT = "SAT", "Saturday"
+        SUN = "SUN", "Sunday"
 
     doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="schedules")
     day_of_week = models.CharField(max_length=3, choices=Day.choices)
@@ -121,7 +122,7 @@ class DoctorSchedule(models.Model):
             models.UniqueConstraint(fields=["doctor", "day_of_week"], name="one_schedule_per_doctor_per_day"),
             models.CheckConstraint(condition=Q(end_time__gt=models.F("start_time")), name="schedule_end_after_start"),
             models.CheckConstraint(condition=Q(slot_minutes__gte=15, slot_minutes__lte=60), name="slot_minutes_15_to_60"),
-            models.CheckConstraint(condition=Q(day_of_week__in=["MON", "TUE", "WED", "THU", "FRI", "SAT"]), name="schedule_day_valid"),
+            models.CheckConstraint(condition=Q(day_of_week__in=["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]), name="schedule_day_valid"),
         ]
 
     def __str__(self):
@@ -129,10 +130,9 @@ class DoctorSchedule(models.Model):
 
     @classmethod
     def day_code(cls, date):
-        """Maps a date to MON..SAT, or None for Sunday."""
-        codes = [cls.Day.MON, cls.Day.TUE, cls.Day.WED, cls.Day.THU, cls.Day.FRI, cls.Day.SAT]
-        weekday = date.weekday()
-        return codes[weekday] if weekday < 6 else None
+        """Maps a date to its day code, MON..SUN (date.weekday() is 0 for Monday)."""
+        codes = [cls.Day.MON, cls.Day.TUE, cls.Day.WED, cls.Day.THU, cls.Day.FRI, cls.Day.SAT, cls.Day.SUN]
+        return codes[date.weekday()]
 
     def covers(self, time):
         return self.start_time <= time < self.end_time
