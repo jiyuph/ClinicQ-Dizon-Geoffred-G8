@@ -97,6 +97,25 @@ class QueueRuleTests(QueueTestCase):
         with self.assertRaisesMessage(queue.QueueError, "no clinic schedule today"):
             queue.add_walk_in(patient=make_patient(), doctor=self.doctor, booked_by=self.receptionist, moment=tuesday)
 
+    def test_walk_in_accepted_on_sunday_with_schedule(self):
+        """BR-10: a Sunday schedule opens the queue on Sundays like any other day."""
+        sunday = MONDAY - datetime.timedelta(days=1)
+        self.assertEqual(DoctorSchedule.day_code(sunday), DoctorSchedule.Day.SUN)
+        DoctorSchedule.objects.create(
+            doctor=self.doctor, day_of_week="SUN", start_time=datetime.time(8), end_time=datetime.time(17)
+        )
+        appt = queue.add_walk_in(
+            patient=make_patient(), doctor=self.doctor, booked_by=self.receptionist, moment=at(10, date=sunday)
+        )
+        self.assertEqual(appt.appointment_date, sunday)
+        self.assertEqual(appt.queue_no, 1)
+
+    def test_walk_in_rejected_on_sunday_without_schedule(self):
+        """BR-10"""
+        sunday = at(10, date=MONDAY - datetime.timedelta(days=1))
+        with self.assertRaisesMessage(queue.QueueError, "no clinic schedule today"):
+            queue.add_walk_in(patient=make_patient(), doctor=self.doctor, booked_by=self.receptionist, moment=sunday)
+
     def test_one_active_appointment_per_day(self):
         """BR-07"""
         self.walk_in(patient=self.patient)
@@ -156,6 +175,13 @@ class DatabaseConstraintTests(QueueTestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             DoctorSchedule.objects.create(
                 doctor=self.doctor, day_of_week="TUE", start_time=datetime.time(15), end_time=datetime.time(9)
+            )
+
+    def test_schedule_day_must_be_a_weekday_code(self):
+        """Only MON..SUN are valid days; the database refuses anything else."""
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            DoctorSchedule.objects.create(
+                doctor=self.doctor, day_of_week="XYZ", start_time=datetime.time(8), end_time=datetime.time(17)
             )
 
     def test_license_no_unique(self):
